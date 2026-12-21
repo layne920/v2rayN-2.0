@@ -1969,6 +1969,15 @@ namespace ServiceLib.Resx {
         }
         
         /// <summary>
+        ///   查找类似 Switch routing mode (current: {0}) 的本地化字符串。
+        /// </summary>
+        public static string menuSwitchRouting {
+            get {
+                return ResourceManager.GetString("menuSwitchRouting", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   查找类似 Test tcping 的本地化字符串。
         /// </summary>
         public static string menuTcpingServer {

@@ -468,6 +468,9 @@
   <data name="menuSystemProxySet" xml:space="preserve">
     <value>Set system proxy</value>
   </data>
+  <data name="menuSwitchRouting" xml:space="preserve">
+    <value>Switch routing mode (current: {0})</value>
+  </data>
   <data name="TbSettingsColor" xml:space="preserve">
     <value>Color</value>
   </data>

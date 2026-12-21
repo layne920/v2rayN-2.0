@@ -61,6 +61,12 @@ public partial class StatusBarViewModel : MyReactiveObject
     public ReactiveCommand<RxVoid, RxVoid> SystemProxyNothingCmd { get; }
     public ReactiveCommand<RxVoid, RxVoid> SystemProxyPacCmd { get; }
 
+    /// <summary>托盘菜单「切换路由模式」的标题（带当前模式名）</summary>
+    [Reactive]
+    public partial string RoutingSwitchHeader { get; set; }
+
+    public ReactiveCommand<RxVoid, RxVoid> SwitchRoutingCmd { get; }
+
     [Reactive]
     public partial bool BlRouting { get; set; }
 
@@ -116,6 +122,7 @@ public partial class StatusBarViewModel : MyReactiveObject
         _config = AppManager.Instance.Config;
         SelectedRouting = new();
         SelectedServer = new();
+        RoutingSwitchHeader = string.Empty;
         RunningServerToolTipText = GetRunningServerToolTipText("-");
         BlSystemProxyPacVisible = Utils.IsWindows();
         BlIsNonWindows = Utils.IsNonWindows();
@@ -201,6 +208,12 @@ public partial class StatusBarViewModel : MyReactiveObject
         SystemProxyPacCmd = ReactiveCommand.CreateFromTask(async () =>
         {
             await SetListenerType(ESysProxyType.Pac);
+        });
+
+        //Routing
+        SwitchRoutingCmd = ReactiveCommand.CreateFromTask(async () =>
+        {
+            await SwitchRouting();
         });
 
         #endregion WhenAnyValue && ReactiveCommand
@@ -404,6 +417,33 @@ public partial class StatusBarViewModel : MyReactiveObject
         RoutingItems.ReplaceRange(routings);
 
         SelectedRouting = routings.FirstOrDefault(t => t.IsActive == true);
+        UpdateRoutingSwitchHeader(SelectedRouting);
+    }
+
+    /// <summary>
+    /// 托盘菜单：在「全局(Global)」与「绕过大陆(Whitelist)」两种内置路由模式之间来回切换
+    /// </summary>
+    private Task SwitchRouting()
+    {
+        // 当前不是全局就切到全局，否则切回绕过大陆
+        var toGlobal = SelectedRouting?.Remarks?.Contains("global", StringComparison.OrdinalIgnoreCase) != true;
+        var keyword = toGlobal ? "global" : "whitelist";
+        var target = RoutingItems.FirstOrDefault(t => t.Remarks?.Contains(keyword, StringComparison.OrdinalIgnoreCase) == true);
+        if (target is null || target.IsActive == true)
+        {
+            return Task.CompletedTask;
+        }
+
+        // 赋值 SelectedRouting 会走既有的 RoutingSelectedChangedAsync：写库、提示、重载核心
+        SelectedRouting = target;
+        return Task.CompletedTask;
+    }
+
+    private void UpdateRoutingSwitchHeader(RoutingItem? routing)
+    {
+        // 去掉内置路由的版本前缀（V4- 等），托盘菜单里只显示模式名
+        var name = Regex.Replace(routing?.Remarks ?? string.Empty, @"^V\d+-", string.Empty);
+        RoutingSwitchHeader = string.Format(ResUI.menuSwitchRouting, name);
     }
 
     private async Task RoutingSelectedChangedAsync()
@@ -425,6 +465,7 @@ public partial class StatusBarViewModel : MyReactiveObject
             ReloadRequested.Publish();
             await DispatcherRefreshIconInteraction.HandleSafe(RxVoid.Default);
         }
+        UpdateRoutingSwitchHeader(item);
     }
 
     private async Task DoSystemProxySelected()

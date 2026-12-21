@@ -468,6 +468,9 @@
   <data name="menuSystemProxySet" xml:space="preserve">
     <value>自动配置系统代理</value>
   </data>
+  <data name="menuSwitchRouting" xml:space="preserve">
+    <value>切换路由模式 (当前: {0})</value>
+  </data>
   <data name="TbSettingsColor" xml:space="preserve">
     <value>颜色</value>
   </data>
