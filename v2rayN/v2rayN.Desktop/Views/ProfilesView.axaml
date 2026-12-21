@@ -169,6 +169,15 @@
                             <PathIcon Data="{StaticResource building_ping}" />
                         </Button.Content>
                     </Button>
+                    <Button
+                        x:Name="btnRemoveInvalidServerResult"
+                        Margin="{StaticResource MarginLr4}"
+                        Classes="IconButton Success"
+                        ToolTip.Tip="{x:Static resx:ResUI.menuRemoveInvalidServerResult}">
+                        <Button.Content>
+                            <PathIcon Data="{StaticResource SemiIconDelete}" />
+                        </Button.Content>
+                    </Button>
                     <!--  更新当前订阅：一次跑两遍（先直连，再走代理）  -->
                     </WrapPanel>
 

@@ -801,7 +801,8 @@ public partial class ProfilesViewModel : MyReactiveObject
 
     public async Task RemoveInvalidServerResult()
     {
-        var count = await ConfigHandler.RemoveInvalidServerResult(_config, _config.SubIndexId);
+        // 没有可清理的节点时底层返回 -1，提示里不能显示成「-1 个」
+        var count = Math.Max(0, await ConfigHandler.RemoveInvalidServerResult(_config, _config.SubIndexId));
         await RefreshServers();
         NoticeManager.Instance.Enqueue(string.Format(ResUI.RemoveInvalidServerResultTip, count));
     }
