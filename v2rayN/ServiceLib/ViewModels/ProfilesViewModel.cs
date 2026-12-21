@@ -308,6 +308,11 @@ public partial class ProfilesViewModel : MyReactiveObject
         if (result.Speed.IsNotEmpty())
         {
             item.SpeedVal = result.Speed ?? string.Empty;
+            // 速度条绑定的是十进制 Speed，以前只改 SpeedVal，测完要等整表刷新进度条才动
+            if (decimal.TryParse(result.Speed, out var speed))
+            {
+                item.Speed = speed;
+            }
         }
         if (result.IpInfo.IsNotEmpty())
         {

@@ -41,11 +41,8 @@ public class DownloadService
         }
         catch (Exception ex)
         {
-            await updateFunc.Invoke(false, ex.Message);
-            if (ex.InnerException != null)
-            {
-                await updateFunc.Invoke(false, ex.InnerException.Message);
-            }
+            // updateFunc 的第二个参数是速度值：异常文本不能走这个回调，否则会被显示在速度列、当成测速结果
+            Logging.SaveLog(_tag, ex);
         }
         return 0;
     }

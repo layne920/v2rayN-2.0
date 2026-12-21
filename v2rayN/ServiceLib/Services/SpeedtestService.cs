@@ -574,15 +574,43 @@ public class SpeedtestService(Config config, Func<SpeedTestResult, Task> updateF
         using var timeoutCts = new CancellationTokenSource(TimeSpan.FromSeconds(timeout));
         using var linkedCts = CancellationTokenSource.CreateLinkedTokenSource(ct, timeoutCts.Token);
         var linkedCt = linkedCts.Token;
-        await downloadHandle.DownloadDataAsync(url, webProxy, async (success, msg) =>
+        var hasSpeed = false;
+        try
         {
-            decimal.TryParse(msg, out var dec);
-            if (dec > 0)
+            await downloadHandle.DownloadDataAsync(url, webProxy, async (success, msg) =>
             {
-                ProfileExManager.Instance.SetTestSpeed(it.IndexId, dec);
-            }
-            await UpdateFunc(it.IndexId, "", msg);
-        }, linkedCt);
+                // 只有能解析成数字的才是速度值；下载器回传的异常文本不能写进速度列
+                if (!decimal.TryParse(msg, out var dec))
+                {
+                    return;
+                }
+                hasSpeed = true;
+                if (dec > 0)
+                {
+                    ProfileExManager.Instance.SetTestSpeed(it.IndexId, dec);
+                }
+                await UpdateFunc(it.IndexId, "", msg);
+            }, linkedCt);
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (OperationCanceledException) when (timeoutCts.IsCancellationRequested)
+        {
+            // 测速到时只结束本轮下载：速度保留已测得的值，延迟保持 DoRealPing 的结果。
+            // 以前这个异常会抛到 RunMixedTestAsync 的通用 catch，被当成节点失败，把延迟覆盖成 -1
+        }
+        catch (Exception ex)
+        {
+            // 测速阶段出错只记日志：DoRealPing 已经测出了延迟，不能再回头改写成 -1
+            Logging.SaveLog(_tag, ex);
+        }
+        if (!hasSpeed)
+        {
+            // 没测到任何速度（下载失败/超时）时收尾，别把速度列留在「测速中…」
+            await UpdateFunc(it.IndexId, "", "0");
+        }
         completedIds.TryAdd(it.IndexId, 0);
     }
 
