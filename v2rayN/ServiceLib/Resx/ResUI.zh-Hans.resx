@@ -468,8 +468,14 @@
   <data name="menuSystemProxySet" xml:space="preserve">
     <value>自动配置系统代理</value>
   </data>
-  <data name="menuSwitchRouting" xml:space="preserve">
-    <value>切换路由模式 (当前: {0})</value>
+  <data name="menuRoutingGlobal" xml:space="preserve">
+    <value>全局 (Global)</value>
+  </data>
+  <data name="menuRoutingMode" xml:space="preserve">
+    <value>路由模式</value>
+  </data>
+  <data name="menuRoutingWhitelist" xml:space="preserve">
+    <value>绕过大陆 (Whitelist)</value>
   </data>
   <data name="TbSettingsColor" xml:space="preserve">
     <value>颜色</value>

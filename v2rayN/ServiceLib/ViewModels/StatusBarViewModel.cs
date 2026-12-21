@@ -61,11 +61,18 @@ public partial class StatusBarViewModel : MyReactiveObject
     public ReactiveCommand<RxVoid, RxVoid> SystemProxyNothingCmd { get; }
     public ReactiveCommand<RxVoid, RxVoid> SystemProxyPacCmd { get; }
 
-    /// <summary>托盘菜单「切换路由模式」的标题（带当前模式名）</summary>
-    [Reactive]
-    public partial string RoutingSwitchHeader { get; set; }
+    #region Routing
 
-    public ReactiveCommand<RxVoid, RxVoid> SwitchRoutingCmd { get; }
+    [Reactive]
+    public partial bool BlRoutingWhitelist { get; set; }
+
+    [Reactive]
+    public partial bool BlRoutingGlobal { get; set; }
+
+    public ReactiveCommand<RxVoid, RxVoid> RoutingWhitelistCmd { get; }
+    public ReactiveCommand<RxVoid, RxVoid> RoutingGlobalCmd { get; }
+
+    #endregion Routing
 
     [Reactive]
     public partial bool BlRouting { get; set; }
@@ -122,7 +129,6 @@ public partial class StatusBarViewModel : MyReactiveObject
         _config = AppManager.Instance.Config;
         SelectedRouting = new();
         SelectedServer = new();
-        RoutingSwitchHeader = string.Empty;
         RunningServerToolTipText = GetRunningServerToolTipText("-");
         BlSystemProxyPacVisible = Utils.IsWindows();
         BlIsNonWindows = Utils.IsNonWindows();
@@ -211,9 +217,13 @@ public partial class StatusBarViewModel : MyReactiveObject
         });
 
         //Routing
-        SwitchRoutingCmd = ReactiveCommand.CreateFromTask(async () =>
+        RoutingWhitelistCmd = ReactiveCommand.CreateFromTask(async () =>
         {
-            await SwitchRouting();
+            await SwitchRouting("whitelist");
+        });
+        RoutingGlobalCmd = ReactiveCommand.CreateFromTask(async () =>
+        {
+            await SwitchRouting("global");
         });
 
         #endregion WhenAnyValue && ReactiveCommand
@@ -417,33 +427,47 @@ public partial class StatusBarViewModel : MyReactiveObject
         RoutingItems.ReplaceRange(routings);
 
         SelectedRouting = routings.FirstOrDefault(t => t.IsActive == true);
-        UpdateRoutingSwitchHeader(SelectedRouting);
+        UpdateRoutingModeFlags(SelectedRouting);
     }
 
     /// <summary>
-    /// 托盘菜单：在「全局(Global)」与「绕过大陆(Whitelist)」两种内置路由模式之间来回切换
+    /// 托盘菜单路由模式下拉：切换到备注里带关键字（whitelist / global）的内置路由
     /// </summary>
-    private Task SwitchRouting()
+    private async Task SwitchRouting(string keyword)
     {
-        // 当前不是全局就切到全局，否则切回绕过大陆
-        var toGlobal = SelectedRouting?.Remarks?.Contains("global", StringComparison.OrdinalIgnoreCase) != true;
-        var keyword = toGlobal ? "global" : "whitelist";
-        var target = RoutingItems.FirstOrDefault(t => t.Remarks?.Contains(keyword, StringComparison.OrdinalIgnoreCase) == true);
-        if (target is null || target.IsActive == true)
+        // 以数据库里的最新状态为准：内存里 RoutingItems / SelectedRouting 的 IsActive 在切换后不会自动回写
+        var items = await AppManager.Instance.RoutingItems();
+        var dbTarget = items.FirstOrDefault(t => t.Remarks?.Contains(keyword, StringComparison.OrdinalIgnoreCase) == true);
+        if (dbTarget is null)
         {
-            return Task.CompletedTask;
+            return;
         }
 
-        // 赋值 SelectedRouting 会走既有的 RoutingSelectedChangedAsync：写库、提示、重载核心
-        SelectedRouting = target;
-        return Task.CompletedTask;
+        // 尽量取集合内的同一实例，保证状态栏下拉的选中项能对上
+        var target = RoutingItems.FirstOrDefault(t => t.Id == dbTarget.Id) ?? dbTarget;
+        foreach (var r in RoutingItems)
+        {
+            r.IsActive = r.Id == dbTarget.Id;
+        }
+        UpdateRoutingModeFlags(dbTarget);
+
+        if (SelectedRouting?.Id != dbTarget.Id)
+        {
+            // 赋值 SelectedRouting 会走既有的 RoutingSelectedChangedAsync：写库、提示、重载核心
+            SelectedRouting = target;
+            return;
+        }
+        if (dbTarget.IsActive != true)
+        {
+            await RoutingSelectedChangedAsync();
+        }
     }
 
-    private void UpdateRoutingSwitchHeader(RoutingItem? routing)
+    private void UpdateRoutingModeFlags(RoutingItem? routing)
     {
-        // 去掉内置路由的版本前缀（V4- 等），托盘菜单里只显示模式名
-        var name = Regex.Replace(routing?.Remarks ?? string.Empty, @"^V\d+-", string.Empty);
-        RoutingSwitchHeader = string.Format(ResUI.menuSwitchRouting, name);
+        var remarks = routing?.Remarks ?? string.Empty;
+        BlRoutingWhitelist = remarks.Contains("whitelist", StringComparison.OrdinalIgnoreCase);
+        BlRoutingGlobal = remarks.Contains("global", StringComparison.OrdinalIgnoreCase);
     }
 
     private async Task RoutingSelectedChangedAsync()
@@ -461,11 +485,15 @@ public partial class StatusBarViewModel : MyReactiveObject
 
         if (await ConfigHandler.SetDefaultRouting(_config, item) == 0)
         {
+            foreach (var r in RoutingItems)
+            {
+                r.IsActive = r.Id == item.Id;
+            }
             NoticeManager.Instance.SendMessageEx(ResUI.TipChangeRouting);
             ReloadRequested.Publish();
             await DispatcherRefreshIconInteraction.HandleSafe(RxVoid.Default);
         }
-        UpdateRoutingSwitchHeader(item);
+        UpdateRoutingModeFlags(item);
     }
 
     private async Task DoSystemProxySelected()

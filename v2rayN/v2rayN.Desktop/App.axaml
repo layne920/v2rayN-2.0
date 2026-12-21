@@ -67,7 +67,22 @@
                             IsVisible="{Binding BlSystemProxyPacVisible}"
                             ToggleType="Radio" />
                         <NativeMenuItemSeparator />
-                        <NativeMenuItem Command="{Binding SwitchRoutingCmd}" Header="{Binding RoutingSwitchHeader}" />
+                        <NativeMenuItem Header="{x:Static resx:ResUI.menuRoutingMode}">
+                            <NativeMenuItem.Menu>
+                                <NativeMenu>
+                                    <NativeMenuItem
+                                        Command="{Binding RoutingWhitelistCmd}"
+                                        Header="{x:Static resx:ResUI.menuRoutingWhitelist}"
+                                        IsChecked="{Binding BlRoutingWhitelist}"
+                                        ToggleType="Radio" />
+                                    <NativeMenuItem
+                                        Command="{Binding RoutingGlobalCmd}"
+                                        Header="{x:Static resx:ResUI.menuRoutingGlobal}"
+                                        IsChecked="{Binding BlRoutingGlobal}"
+                                        ToggleType="Radio" />
+                                </NativeMenu>
+                            </NativeMenuItem.Menu>
+                        </NativeMenuItem>
                         <NativeMenuItemSeparator />
                         <NativeMenuItem Click="MenuAddServerViaClipboardClick" Header="{x:Static resx:ResUI.menuAddServerViaClipboard}" />
                         <NativeMenuItem Command="{Binding SubUpdateCmd}" Header="{x:Static resx:ResUI.menuSubUpdate}" />

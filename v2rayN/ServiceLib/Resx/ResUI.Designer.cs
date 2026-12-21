@@ -1969,11 +1969,29 @@ namespace ServiceLib.Resx {
         }
         
         /// <summary>
-        ///   查找类似 Switch routing mode (current: {0}) 的本地化字符串。
+        ///   查找类似 Global 的本地化字符串。
         /// </summary>
-        public static string menuSwitchRouting {
+        public static string menuRoutingGlobal {
             get {
-                return ResourceManager.GetString("menuSwitchRouting", resourceCulture);
+                return ResourceManager.GetString("menuRoutingGlobal", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   查找类似 Routing mode 的本地化字符串。
+        /// </summary>
+        public static string menuRoutingMode {
+            get {
+                return ResourceManager.GetString("menuRoutingMode", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   查找类似 Bypass mainland (Whitelist) 的本地化字符串。
+        /// </summary>
+        public static string menuRoutingWhitelist {
+            get {
+                return ResourceManager.GetString("menuRoutingWhitelist", resourceCulture);
             }
         }
         
