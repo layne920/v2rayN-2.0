@@ -8,6 +8,9 @@ namespace v2rayN.Desktop.Controls;
 /// </summary>
 public class LoadingIcon : PathIcon
 {
+    // 派生类需要复用 PathIcon 的主题样式（否则没有模板，图标不显示）
+    protected override Type StyleKeyOverride => typeof(PathIcon);
+
     public static readonly StyledProperty<bool> IsLoadingProperty =
         AvaloniaProperty.Register<LoadingIcon, bool>(nameof(IsLoading));
 
