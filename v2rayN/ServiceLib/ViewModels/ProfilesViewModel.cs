@@ -13,12 +13,18 @@ public partial class ProfilesViewModel : MyReactiveObject
     public EventChannel<RxVoid> ReloadRequested { get; } = new();
     public EventChannel<RxVoid> RefreshServersRequested { get; } = new();
 
+    /// <summary>请求刷新指定订阅（编辑保存后触发，由 MainWindowViewModel 执行）</summary>
+    public EventChannel<string> SubUpdateRequested { get; } = new();
+
     #region private prop
 
     private string _serverFilter = string.Empty;
     private readonly Dictionary<string, bool> _dicHeaderSort = new();
     private SpeedtestService? _speedtestService;
     private string? _pendingSelectIndexId;
+
+    /// <summary>正在刷新的订阅 Id（跨列表重建保留，供左栏刷新按钮显示 loading）</summary>
+    private readonly ConcurrentDictionary<string, byte> _refreshingSubIds = new();
 
     #endregion private prop
 
@@ -54,6 +60,14 @@ public partial class ProfilesViewModel : MyReactiveObject
 
     [Reactive]
     public partial string ServerFilter { get; set; }
+
+    /// <summary>「一键测试真链接延迟」按钮的 loading 状态</summary>
+    [Reactive]
+    public partial bool BlFastRealPingLoading { get; set; }
+
+    /// <summary>「一键多线程测试延迟和速度」按钮的 loading 状态</summary>
+    [Reactive]
+    public partial bool BlMixedTestLoading { get; set; }
 
     #endregion ObservableCollection
 
@@ -260,6 +274,8 @@ public partial class ProfilesViewModel : MyReactiveObject
             .ObserveOn(RxSchedulers.MainThreadScheduler)
             .SubscribeAsync(async result => await UpdateStatistics(result));
 
+        SubscriptionHandler.UpdateStateChanged += OnSubscriptionUpdateStateChanged;
+
         #endregion AppEvents
 
         _ = Init();
@@ -292,6 +308,9 @@ public partial class ProfilesViewModel : MyReactiveObject
             NoticeManager.Instance.Enqueue(result.Delay);
             // 一轮测完（「测试完成」）时刷新汇总，别再让工具栏的「已测 / 平均延迟」停在旧数字上
             UpdateGroupSummary();
+            // 一键测速按钮退出 loading
+            BlFastRealPingLoading = false;
+            BlMixedTestLoading = false;
             return;
         }
         var item = ProfileItems.FirstOrDefault(it => it.IndexId == result.IndexId);
@@ -531,13 +550,49 @@ public partial class ProfilesViewModel : MyReactiveObject
 
 
         subItems.Insert(0, new SubItem { Remarks = ResUI.AllGroupServers });
-
+        // 列表重建后恢复「刷新中」标记，避免刷新途中列表被重建导致 loading 丢失
+        foreach (var item in subItems)
+        {
+            item.IsRefreshing = item.Id.IsNotEmpty() && _refreshingSubIds.ContainsKey(item.Id);
+        }
 
         SubItems.ReplaceRange(subItems);
 
         SelectedSub = (_config.SubIndexId.IsNotEmpty()
                         ? subItems.FirstOrDefault(t => t.Id == _config.SubIndexId)
                         : null) ?? subItems.FirstOrDefault();
+    }
+
+    /// <summary>订阅开始 / 结束刷新（来自 SubscriptionHandler，手动与自动刷新都会触发）</summary>
+    private void OnSubscriptionUpdateStateChanged(string subId, bool isUpdating)
+    {
+        if (subId.IsNullOrEmpty())
+        {
+            return;
+        }
+        RxSchedulers.MainThreadScheduler.Schedule(() => SetSubRefreshing(subId, isUpdating));
+    }
+
+    /// <summary>设置订阅的「刷新中」状态（左栏刷新按钮的 loading / 禁用）</summary>
+    public void SetSubRefreshing(string subId, bool isRefreshing)
+    {
+        if (subId.IsNullOrEmpty())
+        {
+            return;
+        }
+        if (isRefreshing)
+        {
+            _refreshingSubIds[subId] = 1;
+        }
+        else
+        {
+            _refreshingSubIds.TryRemove(subId, out _);
+        }
+        var item = SubItems.FirstOrDefault(t => t.Id == subId);
+        if (item != null)
+        {
+            item.IsRefreshing = isRefreshing;
+        }
     }
 
     public async Task AdjustMainLvColWidth()
@@ -882,10 +937,12 @@ public partial class ProfilesViewModel : MyReactiveObject
 
     public async Task ServerSpeedtest(ESpeedActionType actionType)
     {
+        var isFastRealPing = actionType == ESpeedActionType.FastRealping;
+        var isMixedTest = actionType == ESpeedActionType.Mixedtest;
         List<ProfileItem>? lstSelected;
         if (actionType is ESpeedActionType.Mixedtest or ESpeedActionType.FastRealping)
         {
-            if (actionType == ESpeedActionType.FastRealping)
+            if (isFastRealPing)
             {
                 actionType = ESpeedActionType.Realping;
             }
@@ -910,6 +967,15 @@ public partial class ProfilesViewModel : MyReactiveObject
             });
             await Task.CompletedTask;
         });
+        // 按钮进入 loading（测速结束时在 SetSpeedTestResult 的空 IndexId 回调里复位）
+        if (isFastRealPing)
+        {
+            BlFastRealPingLoading = true;
+        }
+        else if (isMixedTest)
+        {
+            BlMixedTestLoading = true;
+        }
         _speedtestService?.RunLoop(actionType, lstSelected);
     }
 
@@ -1057,6 +1123,11 @@ public partial class ProfilesViewModel : MyReactiveObject
         {
             await RefreshSubscriptions();
             await SubSelectedChangedAsync();
+            if (!blNew && item.Id.IsNotEmpty())
+            {
+                // 编辑保存后立刻刷新一次这个订阅（不通过代理）
+                SubUpdateRequested.Publish(item.Id);
+            }
         }
     }
 
@@ -1074,6 +1145,8 @@ public partial class ProfilesViewModel : MyReactiveObject
         {
             await RefreshSubscriptions();
             await SubSelectedChangedAsync();
+            // 编辑保存后立刻刷新一次这个订阅（不通过代理）
+            SubUpdateRequested.Publish(subId);
         }
     }
 

@@ -95,13 +95,27 @@
         <Style Selector="TextBlock.active">
             <Setter Property="FontWeight" Value="SemiBold" />
         </Style>
+        <!--  一键测速按钮：进行中图标旋转  -->
+        <Style Selector="Button.loading PathIcon">
+            <Setter Property="RenderTransformOrigin" Value="50%,50%" />
+            <Style.Animations>
+                <Animation Duration="0:0:0.9" IterationCount="INFINITE">
+                    <KeyFrame Cue="0%">
+                        <Setter Property="RenderTransform" Value="rotate(0deg)" />
+                    </KeyFrame>
+                    <KeyFrame Cue="100%">
+                        <Setter Property="RenderTransform" Value="rotate(360deg)" />
+                    </KeyFrame>
+                </Animation>
+            </Style.Animations>
+        </Style>
     </UserControl.Styles>
     <Grid>
             <!--  右侧内容区  -->
             <DockPanel Margin="0,10,18,14">
                 <Grid Margin="0,0,0,10" ColumnDefinitions="*,Auto" DockPanel.Dock="Top">
                     <WrapPanel Grid.Column="0">
-                    <Grid Margin="0,0,6,0" VerticalAlignment="Center">
+                    <Grid Margin="6,0,6,0" VerticalAlignment="Center">
                         <TextBox
                             x:Name="txtServerFilter"
                             Width="200"
@@ -155,6 +169,8 @@
                         x:Name="btnFastRealPing"
                         Margin="{StaticResource MarginLr4}"
                         Classes="IconButton Success"
+                        Classes.loading="{Binding BlFastRealPingLoading}"
+                        IsEnabled="{Binding !BlFastRealPingLoading}"
                         ToolTip.Tip="{x:Static resx:ResUI.menuFastRealPing}">
                         <Button.Content>
                             <PathIcon Data="{StaticResource SemiIconBolt}" />
@@ -164,6 +180,8 @@
                         x:Name="menuMixedTestServer"
                         Margin="{StaticResource MarginLr4}"
                         Classes="IconButton Success"
+                        Classes.loading="{Binding BlMixedTestLoading}"
+                        IsEnabled="{Binding !BlMixedTestLoading}"
                         ToolTip.Tip="{x:Static resx:ResUI.menuMixedTestServer}">
                         <Button.Content>
                             <PathIcon Data="{StaticResource building_ping}" />

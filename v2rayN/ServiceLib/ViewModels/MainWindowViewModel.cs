@@ -331,6 +331,12 @@ public partial class MainWindowViewModel : MyReactiveObject
             .ObserveOn(RxSchedulers.MainThreadScheduler)
             .SubscribeAsync(async blProxy => await UpdateSubscriptionProcess("", blProxy));
 
+        // 编辑订阅保存后立刻刷新该订阅（不通过代理）
+        ProfilesViewModel.SubUpdateRequested
+            .AsObservable()
+            .ObserveOn(RxSchedulers.MainThreadScheduler)
+            .SubscribeAsync(async subId => await UpdateSubscriptionProcess(subId, false));
+
         _ = Init();
     }
 

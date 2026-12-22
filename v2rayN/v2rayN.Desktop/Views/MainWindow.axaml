@@ -254,6 +254,42 @@
                                 <Setter Property="Background" Value="{DynamicResource AppNavSelected}" />
                                 <Setter Property="FontWeight" Value="SemiBold" />
                             </Style>
+                            <!--  悬停时浮现的刷新 / 编辑按钮  -->
+                            <Style Selector="Button.NavAction">
+                                <Setter Property="Width" Value="22" />
+                                <Setter Property="Height" Value="22" />
+                                <Setter Property="Padding" Value="0" />
+                                <Setter Property="Background" Value="Transparent" />
+                                <Setter Property="BorderThickness" Value="0" />
+                                <Setter Property="Opacity" Value="0" />
+                                <Setter Property="VerticalAlignment" Value="Center" />
+                            </Style>
+                            <Style Selector="ListBoxItem:pointerover Button.NavAction">
+                                <Setter Property="Opacity" Value="1" />
+                            </Style>
+                            <!--  刷新中：按钮保持可见并旋转图标  -->
+                            <Style Selector="Button.NavAction.refreshing">
+                                <Setter Property="Opacity" Value="1" />
+                            </Style>
+                            <Style Selector="Button.NavAction.refreshing PathIcon">
+                                <Setter Property="RenderTransformOrigin" Value="50%,50%" />
+                                <Style.Animations>
+                                    <Animation Duration="0:0:0.9" IterationCount="INFINITE">
+                                        <KeyFrame Cue="0%">
+                                            <Setter Property="RenderTransform" Value="rotate(0deg)" />
+                                        </KeyFrame>
+                                        <KeyFrame Cue="100%">
+                                            <Setter Property="RenderTransform" Value="rotate(360deg)" />
+                                        </KeyFrame>
+                                    </Animation>
+                                </Style.Animations>
+                            </Style>
+                            <Style Selector="Button.NavAction PathIcon">
+                                <Setter Property="Foreground" Value="{DynamicResource AppTextSecondary}" />
+                            </Style>
+                            <Style Selector="Button.NavAction:pointerover PathIcon">
+                                <Setter Property="Foreground" Value="{DynamicResource AppTextPrimary}" />
+                            </Style>
                         </ListBox.Styles>
                         <ListBox.ItemTemplate>
                             <DataTemplate>
@@ -292,7 +328,42 @@
                                                 Tag="proxy" />
                                         </ContextMenu>
                                     </Border.ContextMenu>
-                                    <TextBlock Text="{Binding Remarks}" TextTrimming="CharacterEllipsis" />
+                                    <Grid ColumnDefinitions="*,Auto">
+                                        <TextBlock
+                                            VerticalAlignment="Center"
+                                            Text="{Binding Remarks}"
+                                            TextTrimming="CharacterEllipsis" />
+                                        <StackPanel
+                                            Grid.Column="1"
+                                            VerticalAlignment="Center"
+                                            Orientation="Horizontal"
+                                            Spacing="1">
+                                            <Button
+                                                x:Name="btnRailSubRefresh"
+                                                Classes="NavAction"
+                                                Classes.refreshing="{Binding IsRefreshing}"
+                                                Click="RailSubRefresh_Click"
+                                                IsEnabled="{Binding !IsRefreshing}"
+                                                IsVisible="{Binding Id, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                                                ToolTip.Tip="{x:Static resx:ResUI.RailSubUpdateDirect}">
+                                                <PathIcon
+                                                    Width="13"
+                                                    Height="13"
+                                                    Data="{StaticResource SemiIconRefresh}" />
+                                            </Button>
+                                            <Button
+                                                x:Name="btnRailSubEdit"
+                                                Classes="NavAction"
+                                                Click="RailSubMenuEdit_Click"
+                                                IsVisible="{Binding Id, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                                                ToolTip.Tip="{x:Static resx:ResUI.menuSubEdit}">
+                                                <PathIcon
+                                                    Width="13"
+                                                    Height="13"
+                                                    Data="{StaticResource SemiIconEdit}" />
+                                            </Button>
+                                        </StackPanel>
+                                    </Grid>
                                 </Border>
                             </DataTemplate>
                         </ListBox.ItemTemplate>

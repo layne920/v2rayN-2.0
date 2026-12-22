@@ -2,6 +2,21 @@ namespace ServiceLib.Handler;
 
 public static class SubscriptionHandler
 {
+    /// <summary>某个订阅开始 / 结束更新（subId, isUpdating），手动与自动刷新都会触发，供界面显示刷新中状态</summary>
+    public static event Action<string, bool>? UpdateStateChanged;
+
+    private static void RaiseUpdateStateChanged(string subId, bool isUpdating)
+    {
+        try
+        {
+            UpdateStateChanged?.Invoke(subId, isUpdating);
+        }
+        catch (Exception ex)
+        {
+            Logging.SaveLog("UpdateStateChanged", ex);
+        }
+    }
+
     /// <summary>返回是否至少有一个订阅更新成功（供「先直连、失败再走代理」判断）</summary>
     public static async Task<bool> UpdateProcess(Config config, string subId, bool blProxy, Func<bool, string, Task> updateFunc)
     {
@@ -17,6 +32,7 @@ public static class SubscriptionHandler
         var successCount = 0;
         foreach (var item in subItem)
         {
+            var updating = false;
             try
             {
                 if (!IsValidSubscription(item, subId))
@@ -35,6 +51,9 @@ public static class SubscriptionHandler
                 var downloadHandle = CreateDownloadHandler(item, hashCode, updateFunc);
                 await updateFunc?.Invoke(false, $"{hashCode}{ResUI.MsgStartGettingSubscriptions}");
 
+                updating = true;
+                RaiseUpdateStateChanged(item.Id, true);
+
                 // Get all subscription content (main subscription + additional subscriptions)
                 var result = await DownloadAllSubscriptions(config, item, blProxy, downloadHandle);
 
@@ -52,6 +71,13 @@ public static class SubscriptionHandler
                 Logging.SaveLog("UpdateSubscription", ex);
                 await updateFunc?.Invoke(false, $"{hashCode}{ResUI.MsgFailedImportSubscription}: {ex.Message}");
                 await updateFunc?.Invoke(false, "-------------------------------------------------------");
+            }
+            finally
+            {
+                if (updating)
+                {
+                    RaiseUpdateStateChanged(item.Id, false);
+                }
             }
         }
 

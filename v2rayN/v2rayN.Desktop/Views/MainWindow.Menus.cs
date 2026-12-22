@@ -291,6 +291,31 @@ public partial class MainWindow
         }
     }
 
+    /// <summary>左栏悬浮按钮：更新这个订阅（不通过代理），刷新期间按钮显示 loading 且不可点</summary>
+    private async void RailSubRefresh_Click(object? sender, RoutedEventArgs e)
+    {
+        if (sender is not Button { DataContext: SubItem sub } || sub.Id.IsNullOrEmpty())
+        {
+            return;
+        }
+
+        try
+        {
+            // 点下立刻进入 loading，不等后台线程的首个事件
+            ViewModel.ProfilesViewModel.SetSubRefreshing(sub.Id, true);
+            await ViewModel.UpdateSubscriptionProcess(sub.Id, false);
+            await ViewModel.ProfilesViewModel.RefreshSubscriptions();
+        }
+        catch (Exception ex)
+        {
+            Logging.SaveLog("RailSubRefresh", ex);
+        }
+        finally
+        {
+            ViewModel.ProfilesViewModel.SetSubRefreshing(sub.Id, false);
+        }
+    }
+
     /// <summary>左栏右键：删除这个订阅</summary>
     private async void RailSubMenuDelete_Click(object? sender, RoutedEventArgs e)
     {
