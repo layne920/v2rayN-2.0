@@ -1987,6 +1987,15 @@ namespace ServiceLib.Resx {
         }
         
         /// <summary>
+        ///   查找类似 Routing mode: {0} 的本地化字符串。
+        /// </summary>
+        public static string menuRoutingModeCurrent {
+            get {
+                return ResourceManager.GetString("menuRoutingModeCurrent", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   查找类似 Bypass mainland (Whitelist) 的本地化字符串。
         /// </summary>
         public static string menuRoutingWhitelist {

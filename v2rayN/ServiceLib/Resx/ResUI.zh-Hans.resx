@@ -474,6 +474,9 @@
   <data name="menuRoutingMode" xml:space="preserve">
     <value>路由模式</value>
   </data>
+  <data name="menuRoutingModeCurrent" xml:space="preserve">
+    <value>路由模式：{0}</value>
+  </data>
   <data name="menuRoutingWhitelist" xml:space="preserve">
     <value>绕过大陆 (Whitelist)</value>
   </data>

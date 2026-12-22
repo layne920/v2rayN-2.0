@@ -474,6 +474,9 @@
   <data name="menuRoutingMode" xml:space="preserve">
     <value>Routing mode</value>
   </data>
+  <data name="menuRoutingModeCurrent" xml:space="preserve">
+    <value>Routing mode: {0}</value>
+  </data>
   <data name="menuRoutingWhitelist" xml:space="preserve">
     <value>Bypass mainland (Whitelist)</value>
   </data>

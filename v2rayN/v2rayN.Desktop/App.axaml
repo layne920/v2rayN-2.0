@@ -67,7 +67,7 @@
                             IsVisible="{Binding BlSystemProxyPacVisible}"
                             ToggleType="Radio" />
                         <NativeMenuItemSeparator />
-                        <NativeMenuItem Header="{x:Static resx:ResUI.menuRoutingMode}">
+                        <NativeMenuItem Header="{Binding RoutingModeHeader}">
                             <NativeMenuItem.Menu>
                                 <NativeMenu>
                                     <NativeMenuItem

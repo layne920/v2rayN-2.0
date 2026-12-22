@@ -69,6 +69,10 @@ public partial class StatusBarViewModel : MyReactiveObject
     [Reactive]
     public partial bool BlRoutingGlobal { get; set; }
 
+    /// <summary>托盘菜单「路由模式」标题（带当前模式名，展开前就能看到）</summary>
+    [Reactive]
+    public partial string RoutingModeHeader { get; set; }
+
     public ReactiveCommand<RxVoid, RxVoid> RoutingWhitelistCmd { get; }
     public ReactiveCommand<RxVoid, RxVoid> RoutingGlobalCmd { get; }
 
@@ -130,6 +134,7 @@ public partial class StatusBarViewModel : MyReactiveObject
         SelectedRouting = new();
         SelectedServer = new();
         RunningServerToolTipText = GetRunningServerToolTipText("-");
+        RoutingModeHeader = ResUI.menuRoutingMode;
         BlSystemProxyPacVisible = Utils.IsWindows();
         BlIsNonWindows = Utils.IsNonWindows();
 
@@ -468,6 +473,20 @@ public partial class StatusBarViewModel : MyReactiveObject
         var remarks = routing?.Remarks ?? string.Empty;
         BlRoutingWhitelist = remarks.Contains("whitelist", StringComparison.OrdinalIgnoreCase);
         BlRoutingGlobal = remarks.Contains("global", StringComparison.OrdinalIgnoreCase);
+
+        // 去掉内置路由的版本前缀（V4- 等），托盘一级菜单直接显示当前模式
+        var name = remarks.Trim();
+        if (name.Length > 2 && (name[0] == 'V' || name[0] == 'v'))
+        {
+            var dash = name.IndexOf('-');
+            if (dash > 1 && name[1..dash].All(char.IsDigit))
+            {
+                name = name[(dash + 1)..].Trim();
+            }
+        }
+        RoutingModeHeader = name.IsNullOrEmpty()
+            ? ResUI.menuRoutingMode
+            : string.Format(ResUI.menuRoutingModeCurrent, name);
     }
 
     private async Task RoutingSelectedChangedAsync()
