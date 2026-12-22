@@ -185,6 +185,13 @@ public partial class MainWindow
             return;
         }
 
+        // 点在操作按钮上时不参与拖拽排序，否则会抢走指针捕获导致按钮点不动
+        var source = e.Source as Visual;
+        if (source is Button || source?.FindAncestorOfType<Button>() is not null)
+        {
+            return;
+        }
+
         var container = (e.Source as Visual)?.FindAncestorOfType<ListBoxItem>();
         if (container?.DataContext is not ServiceLib.Models.Entities.SubItem sub || sub.Id.IsNullOrEmpty())
         {
@@ -222,10 +229,18 @@ public partial class MainWindow
         var item = _railDragSub;
         _railDragSub = null;
         _railDragMoved = false;
+
+        // 没有发生拖拽就立刻返回，不碰指针捕获，避免干扰按钮的 Click
+        if (!moved)
+        {
+            _railSelectedBefore = null;
+            return;
+        }
+
         e.Pointer.Capture(null);
 
         var vm = ViewModel?.ProfilesViewModel;
-        if (!moved || item is null || vm is null)
+        if (item is null || vm is null)
         {
             _railSelectedBefore = null;
             return;
