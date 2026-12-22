@@ -349,10 +349,10 @@ public partial class MainWindow
         }
     }
 
-    /// <summary>从菜单项拿到它对应的订阅；拿不到就退回当前选中项</summary>
+    /// <summary>从触发事件的控件（右键菜单项 / 悬停按钮）拿到它对应的订阅；拿不到才退回当前选中项</summary>
     private SubItem? ResolveRailSub(object? sender)
     {
-        if (sender is MenuItem { DataContext: SubItem sub })
+        if (sender is Control { DataContext: SubItem sub })
         {
             return sub;
         }
