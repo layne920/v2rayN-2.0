@@ -2,6 +2,7 @@
     x:Class="v2rayN.Desktop.Views.MainWindow"
     xmlns="https://github.com/avaloniaui"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="clr-namespace:v2rayN.Desktop.Controls"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:dd="clr-namespace:v2rayN.Desktop.DesignData"
     xmlns:dialogHost="clr-namespace:DialogHostAvalonia;assembly=DialogHost.Avalonia"
@@ -271,23 +272,16 @@
                             <Style Selector="Button.NavAction.refreshing">
                                 <Setter Property="Opacity" Value="1" />
                             </Style>
-                            <Style Selector="Button.NavAction.refreshing PathIcon">
-                                <Setter Property="RenderTransformOrigin" Value="50%,50%" />
-                                <Style.Animations>
-                                    <Animation Duration="0:0:0.9" IterationCount="INFINITE">
-                                        <KeyFrame Cue="0%">
-                                            <Setter Property="RenderTransform" Value="rotate(0deg)" />
-                                        </KeyFrame>
-                                        <KeyFrame Cue="100%">
-                                            <Setter Property="RenderTransform" Value="rotate(360deg)" />
-                                        </KeyFrame>
-                                    </Animation>
-                                </Style.Animations>
-                            </Style>
                             <Style Selector="Button.NavAction PathIcon">
                                 <Setter Property="Foreground" Value="{DynamicResource AppTextSecondary}" />
                             </Style>
+                            <Style Selector="Button.NavAction controls|LoadingIcon">
+                                <Setter Property="Foreground" Value="{DynamicResource AppTextSecondary}" />
+                            </Style>
                             <Style Selector="Button.NavAction:pointerover PathIcon">
+                                <Setter Property="Foreground" Value="{DynamicResource AppTextPrimary}" />
+                            </Style>
+                            <Style Selector="Button.NavAction:pointerover controls|LoadingIcon">
                                 <Setter Property="Foreground" Value="{DynamicResource AppTextPrimary}" />
                             </Style>
                         </ListBox.Styles>
@@ -346,10 +340,11 @@
                                                 IsEnabled="{Binding !IsRefreshing}"
                                                 IsVisible="{Binding Id, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
                                                 ToolTip.Tip="{x:Static resx:ResUI.RailSubUpdateDirect}">
-                                                <PathIcon
+                                                <controls:LoadingIcon
                                                     Width="13"
                                                     Height="13"
-                                                    Data="{StaticResource SemiIconRefresh}" />
+                                                    Data="{StaticResource SemiIconRefresh}"
+                                                    IsLoading="{Binding IsRefreshing}" />
                                             </Button>
                                             <Button
                                                 x:Name="btnRailSubEdit"
