@@ -308,9 +308,6 @@ public partial class ProfilesViewModel : MyReactiveObject
             NoticeManager.Instance.Enqueue(result.Delay);
             // 一轮测完（「测试完成」）时刷新汇总，别再让工具栏的「已测 / 平均延迟」停在旧数字上
             UpdateGroupSummary();
-            // 一键测速按钮退出 loading
-            BlFastRealPingLoading = false;
-            BlMixedTestLoading = false;
             return;
         }
         var item = ProfileItems.FirstOrDefault(it => it.IndexId == result.IndexId);
@@ -967,7 +964,8 @@ public partial class ProfilesViewModel : MyReactiveObject
             });
             await Task.CompletedTask;
         });
-        // 按钮进入 loading（测速结束时在 SetSpeedTestResult 的空 IndexId 回调里复位）
+        // 按钮进入 loading，直到本次 RunLoop 任务真正结束（含失败重测、收尾保存）才复位。
+        // 不能用 IndexId 为空的结果判断结束：失败重测提示、内核错误提示也都是空 IndexId。
         if (isFastRealPing)
         {
             BlFastRealPingLoading = true;
@@ -976,7 +974,36 @@ public partial class ProfilesViewModel : MyReactiveObject
         {
             BlMixedTestLoading = true;
         }
-        _speedtestService?.RunLoop(actionType, lstSelected);
+        var runTask = _speedtestService?.RunLoop(actionType, lstSelected);
+        if (!isFastRealPing && !isMixedTest)
+        {
+            return;
+        }
+        try
+        {
+            if (runTask is not null)
+            {
+                await runTask;
+            }
+        }
+        catch (Exception ex)
+        {
+            Logging.SaveLog(nameof(ServerSpeedtest), ex);
+        }
+        finally
+        {
+            RxSchedulers.MainThreadScheduler.Schedule(() =>
+            {
+                if (isFastRealPing)
+                {
+                    BlFastRealPingLoading = false;
+                }
+                else if (isMixedTest)
+                {
+                    BlMixedTestLoading = false;
+                }
+            });
+        }
     }
 
     public void ServerSpeedtestStop()
