@@ -26,6 +26,10 @@ public partial class ProfilesViewModel : MyReactiveObject
     /// <summary>正在刷新的订阅 Id（跨列表重建保留，供左栏刷新按钮显示 loading）</summary>
     private readonly ConcurrentDictionary<string, byte> _refreshingSubIds = new();
 
+    /// <summary>正在跑一键真链接延迟 / 一键多线程测速的分组 Id（空串代表「所有」分组），按钮 loading 跟随分组</summary>
+    private readonly ConcurrentDictionary<string, byte> _fastRealPingLoadingSubIds = new();
+    private readonly ConcurrentDictionary<string, byte> _mixedTestLoadingSubIds = new();
+
     #endregion private prop
 
     #region ObservableCollection
@@ -388,10 +392,19 @@ public partial class ProfilesViewModel : MyReactiveObject
     private async Task SubSelectedChangedAsync()
     {
         _config.SubIndexId = SelectedSub?.Id;
+        SyncSpeedTestLoading();
 
         await RefreshServers();
 
         await ProfilesFocusInteraction.HandleSafe(RxVoid.Default);
+    }
+
+    /// <summary>按当前选中的分组同步两个一键测速按钮的 loading 状态</summary>
+    private void SyncSpeedTestLoading()
+    {
+        var subId = _config.SubIndexId ?? string.Empty;
+        BlFastRealPingLoading = _fastRealPingLoadingSubIds.ContainsKey(subId);
+        BlMixedTestLoading = _mixedTestLoadingSubIds.ContainsKey(subId);
     }
 
     private async Task ServerFilterChanged()
@@ -934,6 +947,7 @@ public partial class ProfilesViewModel : MyReactiveObject
 
     public async Task ServerSpeedtest(ESpeedActionType actionType)
     {
+        var testSubId = _config.SubIndexId ?? string.Empty;
         var isFastRealPing = actionType == ESpeedActionType.FastRealping;
         var isMixedTest = actionType == ESpeedActionType.Mixedtest;
         List<ProfileItem>? lstSelected;
@@ -964,15 +978,18 @@ public partial class ProfilesViewModel : MyReactiveObject
             });
             await Task.CompletedTask;
         });
-        // 按钮进入 loading，直到本次 RunLoop 任务真正结束（含失败重测、收尾保存）才复位。
+        // 按钮进入 loading（按分组记录，切走分组时当前按钮不显示 loading，切回来继续显示），
+        // 直到本次 RunLoop 任务真正结束（含失败重测、收尾保存）才复位。
         // 不能用 IndexId 为空的结果判断结束：失败重测提示、内核错误提示也都是空 IndexId。
         if (isFastRealPing)
         {
-            BlFastRealPingLoading = true;
+            _fastRealPingLoadingSubIds[testSubId] = 1;
+            SyncSpeedTestLoading();
         }
         else if (isMixedTest)
         {
-            BlMixedTestLoading = true;
+            _mixedTestLoadingSubIds[testSubId] = 1;
+            SyncSpeedTestLoading();
         }
         var runTask = _speedtestService?.RunLoop(actionType, lstSelected);
         if (!isFastRealPing && !isMixedTest)
@@ -996,12 +1013,13 @@ public partial class ProfilesViewModel : MyReactiveObject
             {
                 if (isFastRealPing)
                 {
-                    BlFastRealPingLoading = false;
+                    _fastRealPingLoadingSubIds.TryRemove(testSubId, out _);
                 }
                 else if (isMixedTest)
                 {
-                    BlMixedTestLoading = false;
+                    _mixedTestLoadingSubIds.TryRemove(testSubId, out _);
                 }
+                SyncSpeedTestLoading();
             });
         }
     }
