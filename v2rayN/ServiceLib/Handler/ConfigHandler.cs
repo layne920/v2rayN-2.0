@@ -1697,6 +1697,44 @@ public static class ConfigHandler
     #region Batch add servers
 
     /// <summary>
+    /// 订阅更新去重：与其它分组已有节点、以及本次已接收的新节点比对，重复的跳过
+    /// </summary>
+    private sealed class SubDedupContext
+    {
+        private readonly List<ProfileItem> _existing;
+        private readonly List<ProfileItem> _added = [];
+
+        private SubDedupContext(List<ProfileItem> existing)
+        {
+            _existing = existing;
+        }
+
+        public static async Task<SubDedupContext> CreateAsync(string subid)
+        {
+            // 排除本订阅自己的旧节点（isSub=true）：更新成功后它们会被整体删除并替换为本次拉取到的结果
+            var all = await AppManager.Instance.ProfileItems("") ?? [];
+            return new SubDedupContext(all.Where(t => !(t.Subid == subid && t.IsSub)).ToList());
+        }
+
+        public bool IsDuplicate(ProfileItem candidate)
+        {
+            if (candidate.IsComplex())
+            {
+                return false;
+            }
+            return _existing.Exists(t => CompareProfileItem(t, candidate, false))
+                   || _added.Exists(t => CompareProfileItem(t, candidate, false));
+        }
+
+        public void Accept(ProfileItem candidate)
+        {
+            if (!candidate.IsComplex())
+            {
+                _added.Add(candidate);
+            }
+        }
+    }
+    /// <summary>
     /// Add multiple servers from string data (common protocols)
     /// Parses the string data into server profiles
     /// </summary>
@@ -1705,7 +1743,7 @@ public static class ConfigHandler
     /// <param name="subid">Subscription ID to associate with the servers</param>
     /// <param name="isSub">Whether this is from a subscription</param>
     /// <returns>Number of successfully imported servers or -1 if failed</returns>
-    private static async Task<int> AddBatchServersCommon(Config config, string strData, string subid, bool isSub)
+    private static async Task<int> AddBatchServersCommon(Config config, string strData, string subid, bool isSub, SubDedupContext? dedup = null)
     {
         if (strData.IsNullOrEmpty())
         {
@@ -1791,6 +1829,11 @@ public static class ConfigHandler
 
             if (addStatus == 0)
             {
+                if (dedup?.IsDuplicate(profileItem) == true)
+                {
+                    continue;
+                }
+                dedup?.Accept(profileItem);
                 countServers++;
                 lstAdd.Add(profileItem);
             }
@@ -2021,7 +2064,7 @@ public static class ConfigHandler
     /// <param name="subid">Subscription ID to associate with the servers</param>
     /// <param name="isSub">Whether this is from a subscription</param>
     /// <returns>Number of successfully imported servers or -1 if failed</returns>
-    private static async Task<int> AddBatchServers4SsSIP008(Config config, string strData, string subid, bool isSub)
+    private static async Task<int> AddBatchServers4SsSIP008(Config config, string strData, string subid, bool isSub, SubDedupContext? dedup = null)
     {
         if (strData.IsNullOrEmpty())
         {
@@ -2032,14 +2075,26 @@ public static class ConfigHandler
         if (lstSsServer?.Count > 0)
         {
             var counter = 0;
+            List<ProfileItem> lstAdd = [];
             foreach (var ssItem in lstSsServer)
             {
                 ssItem.Subid = subid;
                 ssItem.IsSub = isSub;
-                if (await AddShadowsocksServer(config, ssItem) == 0)
+                if (await AddShadowsocksServer(config, ssItem, false) != 0)
                 {
-                    counter++;
+                    continue;
                 }
+                if (dedup?.IsDuplicate(ssItem) == true)
+                {
+                    continue;
+                }
+                dedup?.Accept(ssItem);
+                counter++;
+                lstAdd.Add(ssItem);
+            }
+            if (lstAdd.Count > 0)
+            {
+                await SQLiteHelper.Instance.InsertAllAsync(lstAdd);
             }
             await SaveConfig(config);
             return counter;
@@ -2048,7 +2103,7 @@ public static class ConfigHandler
         return -1;
     }
 
-    private static async Task<int> AddBatchServers4Wireguard(Config config, string strData, string subid, bool isSub)
+    private static async Task<int> AddBatchServers4Wireguard(Config config, string strData, string subid, bool isSub, SubDedupContext? dedup = null)
     {
         if (strData.IsNullOrEmpty())
         {
@@ -2063,14 +2118,26 @@ public static class ConfigHandler
         if (lstServer?.Count > 0)
         {
             var counter = 0;
+            List<ProfileItem> lstAdd = [];
             foreach (var item in lstServer)
             {
                 item.Subid = subid;
                 item.IsSub = isSub;
-                if (await AddWireguardServer(config, item) == 0)
+                if (await AddWireguardServer(config, item, false) != 0)
                 {
-                    counter++;
+                    continue;
                 }
+                if (dedup?.IsDuplicate(item) == true)
+                {
+                    continue;
+                }
+                dedup?.Accept(item);
+                counter++;
+                lstAdd.Add(item);
+            }
+            if (lstAdd.Count > 0)
+            {
+                await SQLiteHelper.Instance.InsertAllAsync(lstAdd);
             }
             await SaveConfig(config);
             return counter;
@@ -2078,7 +2145,7 @@ public static class ConfigHandler
         return -1;
     }
 
-    private static async Task<int> AddBatchServers4InnerUri(Config config, string strData, string subid, bool isSub)
+    private static async Task<int> AddBatchServers4InnerUri(Config config, string strData, string subid, bool isSub, SubDedupContext? dedup = null)
     {
         if (strData.IsNullOrEmpty())
         {
@@ -2114,6 +2181,11 @@ public static class ConfigHandler
                 };
                 if (addStatus == 0)
                 {
+                    if (dedup?.IsDuplicate(profileItem) == true)
+                    {
+                        continue;
+                    }
+                    dedup?.Accept(profileItem);
                     counter++;
                     lstAdd.Add(profileItem);
                 }
@@ -2152,44 +2224,47 @@ public static class ConfigHandler
             activeProfile = lstOriSub?.FirstOrDefault(t => t.IndexId == config.IndexId);
         }
 
+        // 订阅更新：先在所有分组间去重（排除本订阅自己的旧节点），重复的不再添加
+        var dedup = isSub ? await SubDedupContext.CreateAsync(subid) : null;
+
         var counter = 0;
         if (Utils.IsBase64String(strData))
         {
-            counter = await AddBatchServersCommon(config, Utils.Base64Decode(strData), subid, isSub);
+            counter = await AddBatchServersCommon(config, Utils.Base64Decode(strData), subid, isSub, dedup);
         }
         if (counter < 1)
         {
-            counter = await AddBatchServersCommon(config, strData, subid, isSub);
+            counter = await AddBatchServersCommon(config, strData, subid, isSub, dedup);
         }
         if (counter < 1)
         {
-            counter = await AddBatchServersCommon(config, Utils.Base64Decode(strData), subid, isSub);
+            counter = await AddBatchServersCommon(config, Utils.Base64Decode(strData), subid, isSub, dedup);
         }
 
         if (counter < 1)
         {
-            counter = await AddBatchServers4SsSIP008(config, strData, subid, isSub);
+            counter = await AddBatchServers4SsSIP008(config, strData, subid, isSub, dedup);
         }
 
         //maybe wireguard config
         if (counter < 1)
         {
-            counter = await AddBatchServers4Wireguard(config, strData, subid, isSub);
+            counter = await AddBatchServers4Wireguard(config, strData, subid, isSub, dedup);
         }
 
         //May be standard uri mixed with internal uri
         var innerUriCount = 0;
         if (Utils.IsBase64String(strData))
         {
-            innerUriCount = await AddBatchServers4InnerUri(config, Utils.Base64Decode(strData), subid, isSub);
+            innerUriCount = await AddBatchServers4InnerUri(config, Utils.Base64Decode(strData), subid, isSub, dedup);
         }
         if (innerUriCount < 1)
         {
-            innerUriCount = await AddBatchServers4InnerUri(config, strData, subid, isSub);
+            innerUriCount = await AddBatchServers4InnerUri(config, strData, subid, isSub, dedup);
         }
         if (innerUriCount < 1)
         {
-            innerUriCount = await AddBatchServers4InnerUri(config, Utils.Base64Decode(strData), subid, isSub);
+            innerUriCount = await AddBatchServers4InnerUri(config, Utils.Base64Decode(strData), subid, isSub, dedup);
         }
         if (innerUriCount > 0)
         {
