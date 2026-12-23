@@ -1176,14 +1176,17 @@ public partial class ProfilesViewModel : MyReactiveObject
                 return;
             }
         }
+        var oldUrl = item.Url;
+        var oldMoreUrl = item.MoreUrl;
         var subEditViewModel = new SubEditViewModel(item);
         if (await AppManager.Instance.WindowDialog.ShowDialogAsync(subEditViewModel) == true)
         {
             await RefreshSubscriptions();
             await SubSelectedChangedAsync();
-            if (!blNew && item.Id.IsNotEmpty())
+            if (!blNew && item.Id.IsNotEmpty()
+                && IsSubUrlChanged(oldUrl, oldMoreUrl, subEditViewModel.SelectedSource.Url, subEditViewModel.SelectedSource.MoreUrl))
             {
-                // 编辑保存后立刻刷新一次这个订阅（不通过代理）
+                // 订阅地址有变化才立刻刷新一次这个订阅（不通过代理）；只改备注等设置不触发更新
                 SubUpdateRequested.Publish(item.Id);
             }
         }
@@ -1198,14 +1201,27 @@ public partial class ProfilesViewModel : MyReactiveObject
             return;
         }
 
+        var oldUrl = item.Url;
+        var oldMoreUrl = item.MoreUrl;
         var subEditViewModel = new SubEditViewModel(item);
         if (await AppManager.Instance.WindowDialog.ShowDialogAsync(subEditViewModel) == true)
         {
             await RefreshSubscriptions();
             await SubSelectedChangedAsync();
-            // 编辑保存后立刻刷新一次这个订阅（不通过代理）
-            SubUpdateRequested.Publish(subId);
+            if (IsSubUrlChanged(oldUrl, oldMoreUrl, subEditViewModel.SelectedSource.Url, subEditViewModel.SelectedSource.MoreUrl))
+            {
+                // 订阅地址有变化才立刻刷新一次这个订阅（不通过代理）；只改备注等设置不触发更新
+                SubUpdateRequested.Publish(subId);
+            }
         }
+    }
+
+    /// <summary>订阅的可选地址（主地址 / 更多地址列表）是否有变化</summary>
+    private static bool IsSubUrlChanged(string? oldUrl, string? oldMoreUrl, string? newUrl, string? newMoreUrl)
+    {
+        static string Normalize(string? url) => url?.Trim() ?? string.Empty;
+        return !string.Equals(Normalize(oldUrl), Normalize(newUrl), StringComparison.Ordinal)
+            || !string.Equals(Normalize(oldMoreUrl), Normalize(newMoreUrl), StringComparison.Ordinal);
     }
 
     /// <summary>按 id 删除订阅（左栏右键菜单用，不依赖当前选中项）</summary>

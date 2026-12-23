@@ -42,9 +42,9 @@ public partial class MainWindow : WindowBase<MainWindowViewModel>
 
         conTheme.Content ??= new ThemeSettingView();
 
-        lstGroupRail.AddHandler(PointerPressedEvent, RailGroup_PointerPressed, RoutingStrategies.Tunnel | RoutingStrategies.Bubble, true);
-        lstGroupRail.AddHandler(PointerMovedEvent, RailGroup_PointerMoved, RoutingStrategies.Tunnel | RoutingStrategies.Bubble, true);
-        lstGroupRail.AddHandler(PointerReleasedEvent, RailGroup_PointerReleased, RoutingStrategies.Tunnel | RoutingStrategies.Bubble, true);
+        lstGroupRail.AddHandler(PointerPressedEvent, RailGroup_PointerPressed, RoutingStrategies.Tunnel, true);
+        lstGroupRail.AddHandler(PointerMovedEvent, RailGroup_PointerMoved, RoutingStrategies.Tunnel, true);
+        lstGroupRail.AddHandler(PointerReleasedEvent, RailGroup_PointerReleased, RoutingStrategies.Tunnel, true);
 
         // 导轨一级入口统一用 MenuFlyout 弹出（见 BtnRailConfig_Click）
 

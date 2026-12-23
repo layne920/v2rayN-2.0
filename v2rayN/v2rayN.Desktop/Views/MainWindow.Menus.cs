@@ -174,11 +174,13 @@ public partial class MainWindow
     private ServiceLib.Models.Entities.SubItem? _railSelectedBefore;
     private Point _railDragStart;
     private bool _railDragMoved;
+    private bool _railOrderChanged;
 
     private void RailGroup_PointerPressed(object? sender, PointerPressedEventArgs e)
     {
         _railDragSub = null;
         _railDragMoved = false;
+        _railOrderChanged = false;
 
         if (!e.GetCurrentPoint(lstGroupRail).Properties.IsLeftButtonPressed)
         {
@@ -193,6 +195,7 @@ public partial class MainWindow
         }
 
         var container = (e.Source as Visual)?.FindAncestorOfType<ListBoxItem>();
+        // 「所有」分组（Id 为空）不参与拖动排序
         if (container?.DataContext is not ServiceLib.Models.Entities.SubItem sub || sub.Id.IsNullOrEmpty())
         {
             return;
@@ -211,24 +214,54 @@ public partial class MainWindow
         }
 
         var pos = e.GetPosition(lstGroupRail);
-        if (!_railDragMoved && Math.Abs(pos.Y - _railDragStart.Y) < 5)
-        {
-            return;
-        }
-
         if (!_railDragMoved)
         {
+            if (Math.Abs(pos.Y - _railDragStart.Y) < 5)
+            {
+                return;
+            }
             _railDragMoved = true;
             e.Pointer.Capture(lstGroupRail);
         }
+
+        // 拖动过程中实时换位，给出直观反馈
+        if (MoveRailItemTo(pos, _railDragSub))
+        {
+            _railOrderChanged = true;
+        }
+    }
+
+    private bool MoveRailItemTo(Point pos, ServiceLib.Models.Entities.SubItem? dragItem)
+    {
+        var items = ViewModel?.ProfilesViewModel?.SubItems;
+        if (items is null || dragItem is null)
+        {
+            return false;
+        }
+
+        var from = items.IndexOf(dragItem);
+        var hit = lstGroupRail.InputHitTest(pos) as Visual;
+        var container = hit?.FindAncestorOfType<ListBoxItem>();
+        var target = container is null ? -1 : lstGroupRail.IndexFromContainer(container);
+
+        // 下标 0 是「所有」分组，任何分组都不能和它换位
+        if (from < 1 || target < 1 || target >= items.Count || target == from)
+        {
+            return false;
+        }
+
+        items.Move(from, target);
+        return true;
     }
 
     private async void RailGroup_PointerReleased(object? sender, PointerReleasedEventArgs e)
     {
         var moved = _railDragMoved;
         var item = _railDragSub;
+        var orderChanged = _railOrderChanged;
         _railDragSub = null;
         _railDragMoved = false;
+        _railOrderChanged = false;
 
         // 没有发生拖拽就立刻返回，不碰指针捕获，避免干扰按钮的 Click
         if (!moved)
@@ -246,15 +279,14 @@ public partial class MainWindow
             return;
         }
 
-        var items = vm.SubItems;
-        var from = items.IndexOf(item);
-        var hit = lstGroupRail.InputHitTest(e.GetPosition(lstGroupRail)) as Visual;
-        var container = hit?.FindAncestorOfType<ListBoxItem>();
-        var target = container is null ? -1 : lstGroupRail.IndexFromContainer(container);
-
-        if (from >= 1 && target >= 1 && target < items.Count && target != from)
+        // 指针停住时可能没有新的移动事件，松开时按最终位置再判断一次
+        if (MoveRailItemTo(e.GetPosition(lstGroupRail), item))
         {
-            items.Move(from, target);
+            orderChanged = true;
+        }
+
+        if (orderChanged)
+        {
             await vm.SaveSubOrderAsync();
         }
 
