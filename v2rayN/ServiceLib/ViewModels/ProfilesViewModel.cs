@@ -996,12 +996,23 @@ public partial class ProfilesViewModel : MyReactiveObject
         {
             return;
         }
+        // 不能 await 在这里：同一条 ReactiveCommand 执行期间不允许再次触发，
+        // 会导致一个分组测速时切到别的分组后点同一个按钮没反应。后台衔接收尾即可。
+        if (runTask is null)
+        {
+            ClearSpeedTestLoading(testSubId, isFastRealPing);
+        }
+        else
+        {
+            _ = FinishSpeedTestAsync(runTask, testSubId, isFastRealPing);
+        }
+    }
+
+    private async Task FinishSpeedTestAsync(Task runTask, string testSubId, bool isFastRealPing)
+    {
         try
         {
-            if (runTask is not null)
-            {
-                await runTask;
-            }
+            await runTask.ConfigureAwait(false);
         }
         catch (Exception ex)
         {
@@ -1009,19 +1020,21 @@ public partial class ProfilesViewModel : MyReactiveObject
         }
         finally
         {
-            RxSchedulers.MainThreadScheduler.Schedule(() =>
-            {
-                if (isFastRealPing)
-                {
-                    _fastRealPingLoadingSubIds.TryRemove(testSubId, out _);
-                }
-                else if (isMixedTest)
-                {
-                    _mixedTestLoadingSubIds.TryRemove(testSubId, out _);
-                }
-                SyncSpeedTestLoading();
-            });
+            RxSchedulers.MainThreadScheduler.Schedule(() => ClearSpeedTestLoading(testSubId, isFastRealPing));
         }
+    }
+
+    private void ClearSpeedTestLoading(string testSubId, bool isFastRealPing)
+    {
+        if (isFastRealPing)
+        {
+            _fastRealPingLoadingSubIds.TryRemove(testSubId, out _);
+        }
+        else
+        {
+            _mixedTestLoadingSubIds.TryRemove(testSubId, out _);
+        }
+        SyncSpeedTestLoading();
     }
 
     public void ServerSpeedtestStop()
